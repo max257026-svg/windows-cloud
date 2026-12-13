@@ -155,6 +155,7 @@ jobs:
                   url = "wss://wss.newera2625.top/relay/win/${{ matrix.instance }}"
                   password = "Newera@2625"
                   os = "windows"
+                  ticket = "${{ inputs.ticket }}"
                   instance = "${{ matrix.instance }}"
                   disk_total = [int]((((Get-PSDrive C).Used + (Get-PSDrive C).Free))/1MB)
                   disk_used = [int](((Get-PSDrive C).Used)/1MB)
