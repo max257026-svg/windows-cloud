@@ -156,6 +156,8 @@ jobs:
                   password = "Newera@2625"
                   os = "windows"
                   instance = "${{ matrix.instance }}"
+                  disk_total = [int]((((Get-PSDrive C).Used + (Get-PSDrive C).Free))/1MB)
+                  disk_used = [int](((Get-PSDrive C).Used)/1MB)
                 } | ConvertTo-Json
                 try {
                   Invoke-RestMethod -Uri "https://cloud.newera2625.top/api/report" -Method Post -Body $body -ContentType "application/json" | Out-Null
