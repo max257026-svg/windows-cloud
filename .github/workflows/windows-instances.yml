@@ -1,6 +1,6 @@
 name: Windows Cloud RDP
 
-run-name: \"CloudPC-${{ inputs.ticket }}-${{ inputs.instances }}\"
+run-name: "CloudPC-${{ inputs.ticket }}-${{ inputs.instances }}\"
 
 on:
   workflow_dispatch:
@@ -115,7 +115,7 @@ jobs:
             "-o", "ServerAliveCountMax=3",
             "-N",
             "-R", "127.0.0.1:${port}:127.0.0.1:6082",
-            "tunnel@85.189.67.6",
+            "tunnel@45.136.15.27",
             "-p", "46318"
           )
 
