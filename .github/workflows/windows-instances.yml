@@ -1,6 +1,6 @@
 name: Windows Cloud RDP
 
-run-name: "CloudPC-${{ inputs.ticket }}-${{ inputs.instances }}\"
+run-name: CloudPC-${{ inputs.ticket }}-${{ inputs.instances }}
 
 on:
   workflow_dispatch:
