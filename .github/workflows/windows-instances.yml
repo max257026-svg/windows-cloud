@@ -13,6 +13,14 @@ on:
         description: "任务标识"
         required: false
         default: ""
+      ssh_port:
+        description: "可选：额外反向隧道一个香港本地端口到本机 22（OpenSSH），留空则不启用"
+        required: false
+        default: ""
+      keep_seconds:
+        description: "保活时长（秒）"
+        required: false
+        default: "18000"
 
 jobs:
   windows-rdp:
@@ -56,6 +64,42 @@ jobs:
           if (-not (Test-Path "C:\Windows\Fonts\NotoSansSC-Regular.otf")) { throw "font install failed" }
           Write-Output "font ready: C:\Windows\Fonts\NotoSansSC-Regular.otf"
           Write-Output "===== install-zh-font END ====="
+      - name: Install OpenSSH Server (SSH 中转)
+        if: ${{ inputs.ssh_port != '' }}
+        shell: powershell
+        run: |
+          Write-Output "===== install-ssh START ====="
+          $ErrorActionPreference = "Stop"
+          $sshDir = "C:\Windows\System32\OpenSSH"
+          if (-not (Test-Path "$sshDir\sshd.exe")) {
+            $zip = "C:\OpenSSH-Win64.zip"
+            $dst = "C:\OpenSSH-win64"
+            Invoke-WebRequest -Uri "https://github.com/PowerShell/Win32-OpenSSH/releases/latest/download/OpenSSH-Win64.zip" -OutFile $zip
+            if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+            Expand-Archive -Path $zip -DestinationPath $dst -Force
+            $exe = Get-ChildItem $dst -Recurse -Filter sshd.exe | Select-Object -First 1
+            if (-not $exe) { throw "sshd.exe not found in package" }
+            $pkgDir = Split-Path $exe.FullName -Parent
+            New-Item -ItemType Directory -Path "C:\Program Files\OpenSSH" -Force | Out-Null
+            Copy-Item "$pkgDir\*" "C:\Program Files\OpenSSH" -Recurse -Force
+            & "C:\Program Files\OpenSSH\install-sshd.ps1"
+            $sshDir = "C:\Program Files\OpenSSH"
+          }
+          $cfg = "$sshDir\sshd_config"
+          if (Test-Path $cfg) {
+            (Get-Content $cfg) -replace '^#?\s*PasswordAuthentication.*','PasswordAuthentication yes' | Set-Content $cfg
+          }
+          New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -PropertyType String -Force | Out-Null
+          Set-Service sshd -StartupType Automatic
+          Restart-Service sshd -ErrorAction Stop
+          if (-not (Get-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -ErrorAction SilentlyContinue)) {
+            New-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -DisplayName "OpenSSH Server (sshd)" -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
+          }
+          Start-Sleep -Seconds 2
+          $l = [bool](Get-NetTCPConnection -LocalPort 22 -State Listen -ErrorAction SilentlyContinue)
+          Write-Output "sshd listening: $l"
+          if (-not $l) { throw "sshd not listening on 22" }
+          Write-Output "===== install-ssh END ====="
       - name: 2. Register device
         shell: powershell
         run: |
@@ -132,15 +176,21 @@ jobs:
             "-o", "ServerAliveCountMax=3",
             "-N",
             "-R", "127.0.0.1:${port}:127.0.0.1:6082",
-            "-R", "127.0.0.1:${termPort}:127.0.0.1:6083",
-            "tunnel@45.136.15.27",
-            "-p", "46318"
+            "-R", "127.0.0.1:${termPort}:127.0.0.1:6083"
           )
+          $sshPort = "${{ inputs.ssh_port }}".Trim()
+          if ($sshPort) {
+            $sshArgs += @("-R", "127.0.0.1:${sshPort}:127.0.0.1:22")
+            Write-Output "extra ssh tunnel: HK 127.0.0.1:${sshPort} -> runner 22"
+          }
+          $sshArgs += @("tunnel@45.136.15.27", "-p", "46318")
 
           $proxyPid = $null
           $termPid = $null
           $sshPid = $null
-          $deadline = (Get-Date).AddSeconds(18000)
+          $keepSeconds = 18000
+          if ("${{ inputs.keep_seconds }}" -match '^\d+$') { $keepSeconds = [int]"${{ inputs.keep_seconds }}" }
+          $deadline = (Get-Date).AddSeconds($keepSeconds)
           $reported = $false
           $lastReport = Get-Date
 
