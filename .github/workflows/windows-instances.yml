@@ -23,6 +23,18 @@ jobs:
       matrix:
         instance: ${{ fromJSON(format('[{0}]', inputs.instances)) }}
     steps:
+      - name: 0. Install Chinese language pack
+        shell: powershell
+        run: |
+          Write-Output "===== install-zh-lang START ====="
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          Install-Language -Language zh-CN -CopyToSettings -ErrorAction Stop
+          foreach ($c in @({Set-WinSystemLocale zh-CN},{Set-Culture zh-CN},{Set-WinUILanguageOverride zh-CN},{Set-WinUserLanguageList zh-CN -Force},{Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true})) {
+            try { & $c } catch { Write-Output ("warn: " + $_.Exception.Message) }
+          }
+          Write-Output ("language pack installed in " + [int]$sw.Elapsed.TotalSeconds + "s")
+          dism /online /get-intl
+          Write-Output "===== install-zh-lang END ====="
       - name: 1. Enable RDP & Create User
         shell: powershell
         run: |
