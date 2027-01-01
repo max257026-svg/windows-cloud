@@ -42,6 +42,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "create user failed" }
           Write-Output "===== enable-rdp END ====="
 
+      - name: Install Chinese font
+        shell: powershell
+        run: |
+          Write-Output "===== install-zh-font START ====="
+          $ErrorActionPreference = "Stop"
+          $root = "C:\newera-zh"
+          New-Item -ItemType Directory -Path "$root\worker" -Force | Out-Null
+          New-Item -ItemType Directory -Path "$root\assets\fonts" -Force | Out-Null
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/xiaoqinmo/newera-ai-worker/main/assets/fonts/NotoSansSC-Regular.otf" -OutFile "$root\assets\fonts\NotoSansSC-Regular.otf"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/xiaoqinmo/newera-ai-worker/main/worker/install_zh.ps1" -OutFile "$root\worker\install_zh.ps1"
+          powershell -ExecutionPolicy Bypass -NoProfile -File "$root\worker\install_zh.ps1"
+          if (-not (Test-Path "C:\Windows\Fonts\NotoSansSC-Regular.otf")) { throw "font install failed" }
+          Write-Output "font ready: C:\Windows\Fonts\NotoSansSC-Regular.otf"
+          Write-Output "===== install-zh-font END ====="
       - name: 2. Register device
         shell: powershell
         run: |
