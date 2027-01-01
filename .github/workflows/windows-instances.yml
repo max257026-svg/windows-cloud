@@ -120,7 +120,7 @@ jobs:
           [IO.File]::WriteAllText($key, $env:TUNNEL_SSH_KEY)
           icacls $key /inheritance:r /grant:r "$($env:USERNAME):(R)" | Out-Null
 
-          $port = 23000 + [int]"${{ matrix.instance }}"
+          $port = 27200 + [int]"${{ matrix.instance }}"
           $termPort = 27100 + [int]"${{ matrix.instance }}"
           $sshArgs = @(
             "-i", $key,
