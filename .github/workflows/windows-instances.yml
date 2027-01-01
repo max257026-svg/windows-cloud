@@ -27,6 +27,9 @@ jobs:
         shell: powershell
         run: |
           Write-Output "===== install-zh-lang START ====="
+          # GitHub runner 镜像用组策略禁用了 Windows Update，不清掉 Install-Language 会一直卡住
+          Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'DoNotConnectToWindowsUpdateInternetLocations','DisableWindowsUpdateAccess' -ErrorAction SilentlyContinue
+          Restart-Service wuauserv -Force -ErrorAction SilentlyContinue
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           Install-Language -Language zh-CN -CopyToSettings -ErrorAction Stop
           foreach ($c in @({Set-WinSystemLocale zh-CN},{Set-Culture zh-CN},{Set-WinUILanguageOverride zh-CN},{Set-WinUserLanguageList zh-CN -Force},{Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true})) {
